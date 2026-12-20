@@ -11,6 +11,8 @@ import logging
 import tempfile
 import threading
 import shutil
+import subprocess
+from pathlib import Path
 
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -306,6 +308,48 @@ def set_wallpaper_windows(image_abs):
         return False
 
 
+def _cinnamon_has_uri_list():
+    """Cinnamon 6.8+ 使用 picture-uri-list（每显示器壁纸），旧版没有这个键"""
+    try:
+        r = subprocess.run(
+            ["gsettings", "list-keys", "org.cinnamon.desktop.background"],
+            capture_output=True, text=True, timeout=5)
+        return r.returncode == 0 and "picture-uri-list" in r.stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _set_cinnamon_wallpaper(image_abs):
+    """设置 Cinnamon 壁纸：scaled 等比完整显示（保持原比例，不拉伸也不裁剪）"""
+    uri = Path(image_abs).as_uri()
+
+    if _cinnamon_has_uri_list():
+        # Cinnamon 6.8+：picture-options 已废弃，渲染读 picture-uri-list。
+        # 不能只写旧键 picture-uri：兼容层会强制改成 zoom（铺满裁剪）。
+        escaped = uri.replace("\\", "\\\\").replace("'", "\\'")
+        entry = ("[{'picture-uri': <'%s'>, 'picture-options': <'scaled'>, "
+                 "'color-shading-type': <'solid'>, 'primary-color': <'#000000000000'>, "
+                 "'secondary-color': <'#6666ccccffff'>}]" % escaped)
+        subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background",
+                        "picture-options", "scaled"], check=False)
+        r = subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background",
+                            "picture-uri-list", entry], capture_output=True, text=True)
+        if r.returncode != 0:
+            logger.error(f"设置 Cinnamon 壁纸失败: {r.stderr.strip()}")
+            return False
+        return True
+
+    # 旧版 Cinnamon：先设模式再设 URI
+    subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background",
+                    "picture-options", "scaled"], check=False)
+    r = subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background",
+                        "picture-uri", uri], capture_output=True, text=True)
+    if r.returncode != 0:
+        logger.error(f"设置 Cinnamon 壁纸失败: {r.stderr.strip()}")
+        return False
+    return True
+
+
 def set_wallpaper(image_path):
     if not os.path.exists(image_path):
         logger.warning(f"壁纸文件不存在: {image_path}")
@@ -320,11 +364,10 @@ def set_wallpaper(image_path):
 
     try:
         if "cinnamon" in desktop:
-            cmd_uri = f"gsettings set org.cinnamon.desktop.background picture-uri 'file://{image_abs}'"
-            os.system(cmd_uri)
-            os.system("gsettings set org.cinnamon.desktop.background picture-options 'scaled'")
-            logger.info(f"壁纸已设置为 {image_path} (模式: scaled)")
-            return True
+            ok = _set_cinnamon_wallpaper(image_abs)
+            if ok:
+                logger.info(f"壁纸已设置为 {image_path} (模式: scaled)")
+            return ok
         elif "gnome" in desktop or "ubuntu" in desktop:
             cmd = f"gsettings set org.gnome.desktop.background picture-uri 'file://{image_abs}'"
             os.system(cmd)

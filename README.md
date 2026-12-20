@@ -6,6 +6,7 @@
 
 - 定时下载 FY-4B 全圆盘云图（每小时的 10/25/40/55 分）
 - 自动设置为桌面壁纸（Linux：Cinnamon / GNOME / KDE / Xfce / MATE；Windows 10/11）
+- 兼容 Cinnamon 6.8+ 的每显示器壁纸（`picture-uri-list`），以 `scaled` 等比完整显示，不拉伸也不裁剪
 - 时间轴缓存：断网或下载失败时自动回退到本地最新壁纸
 - 临时下载放在系统临时目录，用完即删，启动时清理历史遗留文件，不会长期占用磁盘
 - 单实例锁，避免重复运行
@@ -160,7 +161,7 @@ gh release create v<版本> ./fy4b-wp_<版本>_amd64.deb \
 回归测试在 `tests/`：
 
 ```bash
-# Linux（22 项：三项基础验证 + XDG 路径 + 命令行参数 + 单实例锁）
+# Linux（23 项：三项基础验证 + XDG 路径 + 命令行参数 + 单实例锁）
 # 自带环境隔离：独立 HOME/TMPDIR + 假 gsettings，无需停守护进程，也不会真改壁纸
 python3 tests/test_linux_support.py
 ```

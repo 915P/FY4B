@@ -3,7 +3,7 @@ set -e
 
 # ---------- 配置 ----------
 APP_NAME="fy4b-wp"
-VERSION="2026.11.02"
+VERSION="2026.12.20"
 MAINTAINER="915P"
 DESCRIPTION="FY-4B satellite cloud image wallpaper updater"
 ARCH="amd64"

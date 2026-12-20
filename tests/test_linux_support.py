@@ -37,10 +37,13 @@ for _d in (HOME_DIR, TMP_DIR, BIN_DIR):
     os.makedirs(_d, exist_ok=True)
 
 # 假 gsettings / feh：记录调用参数、返回成功，但不动真实桌面
+# gsettings 额外模拟 Cinnamon 6.8 的 picture-uri-list 键
 for _tool in ("gsettings", "feh"):
     _path = os.path.join(BIN_DIR, _tool)
     with open(_path, "w") as _f:
         _f.write('#!/bin/sh\nprintf "%%s\\n" "%s $@" >> "%s"\n' % (_tool, CALLS_LOG))
+        if _tool == "gsettings":
+            _f.write('if [ "$1" = "list-keys" ]; then echo "picture-uri-list"; fi\n')
     os.chmod(_path, 0o755)
 
 os.environ["HOME"] = HOME_DIR
@@ -180,6 +183,8 @@ try:
     # --once 走的是真实 set_wallpaper，应命中假 gsettings（Linux 分支）而非 feh
     log = open(CALLS_LOG).read() if os.path.isfile(CALLS_LOG) else ""
     check("--once 走 Linux gsettings 分支", "gsettings" in log, log[-200:] or "无调用记录")
+    check("Cinnamon 6.8 走 picture-uri-list 分支",
+          "picture-uri-list" in log and "scaled" in log, log[-300:] or "无调用记录")
 
     r3 = subprocess.run([sys.executable, os.path.join(REPO, "FY4B.py"), "--remove-autostart"],
                         capture_output=True, text=True, env=SUB_ENV)
